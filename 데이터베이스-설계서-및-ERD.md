@@ -2,8 +2,8 @@
 
 # Busan Play 데이터베이스 설계서 및 ERD
 
-> 기준: `main` 최신 커밋 `987987b` (2026-11-21 통합 테스트 기준 코드)
-> 근거: `@Entity` 21개, `*Repository`의 잠금 쿼리, `*Service`의 트랜잭션 코드, `db/local-mysql/data.sql`
+> 기준: `main` 최종 커밋 `1521d6f` (2026-11-23). 통합 테스트는 `987987b`(11-21) 기준
+> 근거: `@Entity` 21개, `*Repository`의 잠금 쿼리, `*Service`의 트랜잭션 코드, `db/demo-data.sql`, `db/manual/event-translation.sql`
 > 표기: **(앱)** = DB 기본값이 아니라 Java 코드(엔티티 생성자·필드 초기값)가 넣는 값
 
 ---
@@ -18,11 +18,11 @@
 
 | 구분 | 내용 |
 | --- | --- |
-| 데이터베이스 | H2 (기본·개발, 메모리), MySQL 8.0 (로컬 통합), Supabase PostgreSQL (배포) |
+| 데이터베이스 | H2 (기본·개발, 파일 DB `./data/event_platform` — 서버를 다시 켜도 데이터 유지), MySQL 8.0 (로컬 통합), Supabase PostgreSQL (배포) |
 | 데이터 접근 | Spring Data JPA + Hibernate 7.4 (Spring Boot 4.1.2, Java 21) |
-| 스키마 생성 | JPA 자동 생성 — `application.yml`/MySQL: `create`, H2: `create-drop`, Supabase: `update` |
+| 스키마 생성 | JPA 자동 생성 — 프로필별 H2·MySQL·Supabase 모두 `update` (`application.yml` 기본값은 `create`). 번역 테이블 3개는 수동 SQL |
 | 시간 저장 | UTC 저장 (`hibernate.jdbc.time_zone: UTC`, MySQL `SET time_zone = '+00:00'`), 화면은 KST 표시 |
-| 시드 데이터 | `src/main/resources/db/local-mysql/data.sql`, `db/supabase/test-accounts.sql` |
+| 기본 데이터 | `src/main/resources/db/demo-data.sql` — 모든 프로필에서 서버 시작 때 실행, **없는 행만** 추가 (테스트 계정 3개, 카테고리 4개). 예전 시드 `db/local-mysql/data.sql`은 남아 있지만 자동 실행하지 않음 |
 
 ### 1.3 설계 원칙
 
@@ -67,8 +67,13 @@
 | 포인트 | `purchase_tb` | 회원의 회차 참가비 포인트 결제 |
 | 포인트 | `deposit_tb` | 기업의 회차 보증금 포인트 결제 (회차당 1건) |
 | 포인트 | `refund_tb` | 회원 참가비 환불, 기업 보증금 환불 기록 |
+| 번역 (선택) | `event_translation` | 행사 제목·요약·설명의 언어별 번역 결과 |
+| 번역 (선택) | `translation_job` | 번역 요청 대기열 (재시도·점유 시간 관리) |
+| 번역 (선택) | `translation_budget` | Gemini 호출 수 제한 (분당·하루) |
 
 비회원(GUEST)은 로그인하지 않은 사용자이므로 DB에 저장하지 않습니다. 이메일 인증 코드는 DB가 아니라 서버 메모리(세션)에서 관리합니다.
+
+번역 테이블 3개는 JPA 엔티티가 아니라 JDBC(`TranslationStore`)로 접근하며, `db/manual/event-translation.sql`을 직접 실행해야 생깁니다. 테이블이 없으면 번역 없이 한국어 원문을 보여 줍니다.
 
 ---
 
@@ -460,6 +465,19 @@
 
 ---
 
+### 3.22 번역 테이블 (선택, 최종 main 추가)
+
+`db/manual/event-translation.sql` (PostgreSQL·H2 문법). 자동 실행되지 않으며, 실행 후 `GEMINI_TRANSLATION_WORKER_ENABLED=true`로 번역 작업자를 켭니다.
+
+| 테이블 | 주요 컬럼 | 제약조건 |
+| --- | --- | --- |
+| `event_translation` | `event_id`, `locale`, `translated_title`(1024), `translated_summary`(4096), `translated_description`(TEXT), `source_hash`, `status`, `translated_at` | FK `events(id)` ON DELETE CASCADE, UNIQUE(`event_id`, `locale`), `status = 'COMPLETED'`만 허용 |
+| `translation_job` | `event_id`, `target_locale`, `source_hash`, `status`(PENDING / PROCESSING / COMPLETED / FAILED), `retry_count`, `next_retry_at`, `lease_token`, `lease_until`, `last_error` | FK `events(id)` ON DELETE CASCADE, UNIQUE(`event_id`, `target_locale`, `source_hash`), 인덱스 2개 |
+| `translation_budget` | `minute_start`, `minute_count`, `day_start`, `day_count`, `blocked_until` | `id = 1` 한 행만 사용 |
+
+- `source_hash`로 원문이 바뀌었는지 확인합니다. 원문이 바뀌면 새 번역 요청이 생기고, 바뀌기 전 번역은 쓰지 않습니다.
+- 영어는 행사가 공개·수정될 때, 일본어·중국어는 해당 언어로 처음 볼 때 번역을 요청합니다.
+
 ## 4. 테이블 관계
 
 | 테이블 A | 테이블 B | 관계 | 설명 |
@@ -839,6 +857,7 @@ WHERE user_id = ?
 | `EventSessionScheduler` | `0 0 */4 * * *` | 종료된 회차 행을 잠그고 `IN_PROGRESS → COMPLETED`, 보증금 `RETURN` 반환 |
 | 커뮤니티 종료 | `0 0 0 * * *` | 종료일이 지난 회차 커뮤니티 참여자를 `CLOSED`로 퇴장 |
 | 커뮤니티 종료 안내 | `0 0 11 * * *` | 종료일 당일 커뮤니티에 종료 안내 |
+| 번역 작업자 (`TranslationScheduler`) | 5초마다 (`GEMINI_POLL_INTERVAL`), 기본 꺼짐 | `translation_job`을 점유(lease)해 Gemini 호출, 결과 저장. 분당 5회·하루 100회 제한, 실패 시 최대 2회 재시도 |
 
 ---
 
@@ -1168,6 +1187,8 @@ FLUSH PRIVILEGES;
 - `ddl-auto: create`를 쓰는 개발 환경에는 `CREATE`·`DROP`·`ALTER` 권한이 필요합니다. 운영 DB는 스키마를 고정한 뒤 `SELECT, INSERT, UPDATE, DELETE`만 주는 것을 권장합니다.
 
 ## 10. 테스트용 DML
+
+> **최종 main(11-23) 변경:** 서버가 자동으로 넣는 데이터는 `db/demo-data.sql`의 테스트 계정 3개(`member@example.test`, `admin@example.test`, `company@example.test`, 비밀번호 `1234`)와 카테고리 4개(전시·공연·축제·체험)뿐입니다. 아래 `data.sql`은 저장소에 남아 있는 예전 통합 테스트용 시드이며, 필요할 때 직접 실행합니다. 최종 main에서는 비밀번호 `1234` 계정이 로그인 검사(T-20)에 막히는 문제가 있습니다.
 
 시드 데이터는 저장소의 `src/main/resources/db/local-mysql/data.sql`(MySQL 8 / H2 문법)을 사용합니다. 빈 스키마에서 한 번만 실행하며, ID는 `36001`번부터 사용합니다. 모든 예시 비밀번호는 `1234`(BCrypt)이고 실제 계정·결제·사업자번호가 아닙니다.
 

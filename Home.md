@@ -4,11 +4,11 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| 기간 | 2026-10-30 – 2026-11-22 |
+| 기간 | 2026-10-30 – 2026-11-23 |
 | 인원 | 5명 |
-| 기술 | Java 21 · Spring Boot 4.1.2 · Spring Data JPA · Mustache · WebSocket(STOMP) · H2 / MySQL 8 / Supabase PostgreSQL |
+| 기술 | Java 21 · Spring Boot 4.1.2 · Spring Data JPA · Mustache · WebSocket(STOMP) · 다국어 4개 언어 + Gemini API(행사 번역) · H2 / MySQL 8 / Supabase PostgreSQL |
 | 저장소 | [JinwooLeeDev/event-platform](https://github.com/JinwooLeeDev/event-platform) · [칸반 보드](https://github.com/users/JinwooLeeDev/projects/1) |
-| 기준 코드 | `main` `987987b` (2026-11-21) |
+| 기준 코드 | `main` `1521d6f` (2026-11-23 최종) · 통합 테스트는 `987987b`(11-21) 기준 |
 
 ----
 
