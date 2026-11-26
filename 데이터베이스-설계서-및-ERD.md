@@ -2,7 +2,7 @@
 
 # Busan Play 데이터베이스 설계서 및 ERD
 
-> 기준: `main` 최종 커밋 `1521d6f` (2026-11-23). 통합 테스트는 `987987b`(11-21) 기준
+> 기준: `main` `6a8b0b2` (2026-11-24, 마지막 PR `#174`). 통합 테스트는 `987987b`(11-21) 기준
 > 근거: `@Entity` 21개, `*Repository`의 잠금 쿼리, `*Service`의 트랜잭션 코드, `db/demo-data.sql`, `db/manual/event-translation.sql`
 > 표기: **(앱)** = DB 기본값이 아니라 Java 코드(엔티티 생성자·필드 초기값)가 넣는 값
 
@@ -1188,7 +1188,11 @@ FLUSH PRIVILEGES;
 
 ## 10. 테스트용 DML
 
-> **최종 main(11-23) 변경:** 서버가 자동으로 넣는 데이터는 `db/demo-data.sql`의 테스트 계정 3개(`member@example.test`, `admin@example.test`, `company@example.test`, 비밀번호 `1234`)와 카테고리 4개(전시·공연·축제·체험)뿐입니다. 아래 `data.sql`은 저장소에 남아 있는 예전 통합 테스트용 시드이며, 필요할 때 직접 실행합니다. 최종 main에서는 비밀번호 `1234` 계정이 로그인 검사(T-20)에 막히는 문제가 있습니다.
+> **최종 main 기본 데이터:** 서버가 시작할 때 모든 프로필에서 `db/demo-data.sql`의 테스트 계정 3개(`member@example.test`, `admin@example.test`, `company@example.test`, 비밀번호 `1234`)와 카테고리 4개(전시·공연·축제·체험)를 넣습니다. T-20이 PR `#174`에서 고쳐져 세 계정 모두 로그인할 수 있습니다.
+>
+> **H2 시연 데이터 (PR `#173`):** `h2` 프로필은 `db/showcase-data.sql`도 함께 실행해, `company@example.test` 기업의 공개 행사 20개(전시·공연·축제·체험, 행사마다 회차 1개·보증금 납부 완료)를 넣습니다. 일정은 처음 넣은 날을 기준으로 계산하고, 다시 실행해도 없는 행만 넣습니다. 포스터 이미지는 `files/5a0ca5e0-…png` 경로만 저장하며, 이미지 파일은 저장소에 포함되어 있지 않습니다.
+>
+> 아래 `data.sql`은 저장소에 남아 있는 예전 통합 테스트용 시드이며, 필요할 때 직접 실행합니다.
 
 시드 데이터는 저장소의 `src/main/resources/db/local-mysql/data.sql`(MySQL 8 / H2 문법)을 사용합니다. 빈 스키마에서 한 번만 실행하며, ID는 `36001`번부터 사용합니다. 모든 예시 비밀번호는 `1234`(BCrypt)이고 실제 계정·결제·사업자번호가 아닙니다.
 

@@ -4,11 +4,12 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| 기간 | 2026-10-30 – 2026-11-23 |
+| 기간 | 2026-10-30 – 2026-11-24 (개발 종료: 마지막 PR `#174` Merge) |
 | 인원 | 5명 |
 | 기술 | Java 21 · Spring Boot 4.1.2 · Spring Data JPA · Mustache · WebSocket(STOMP) · 다국어 4개 언어 + Gemini API(행사 번역) · H2 / MySQL 8 / Supabase PostgreSQL |
 | 저장소 | [JinwooLeeDev/event-platform](https://github.com/JinwooLeeDev/event-platform) · [칸반 보드](https://github.com/users/JinwooLeeDev/projects/1) |
-| 기준 코드 | `main` `1521d6f` (2026-11-23 최종) · 통합 테스트는 `987987b`(11-21) 기준 |
+| 기준 코드 | `main` `6a8b0b2` (2026-11-24 최종) · 통합 테스트는 `987987b`(11-21) 기준 |
+| 배포 | AWS EC2 · Docker · Nginx(HTTPS) · Supabase PostgreSQL — `https://busan-play.duckdns.org` (발표 시점 기준) |
 
 ----
 
@@ -75,9 +76,18 @@
 
 ----
 
+# 배포
+
+## 문서
+
+- [[AWS 배포]]  
+  AWS EC2·Docker·Nginx·HTTPS로 서비스를 외부에 공개한 구조, 로그인 후 HTTP로 이동하던 문제의 원인과 해결, 외부 접속 지연의 구간별 측정, 운영 중 발견한 서버 시간대(UTC) 문제를 정리한 문서입니다.
+
+----
+
 # 프로젝트 검증
 
 ## 문서
 
 - [[통합 테스트 결과]]  
-  최신 `main`(`987987b`) 기준 81개 항목 통합 테스트 결과(✅ 61 · ❌ 8 · ⏭ 12)와 발견한 문제 18건, 담당자별 정리입니다.
+  `main`(`987987b`) 기준 81개 항목 통합 테스트 결과(✅ 61 · ❌ 8 · ⏭ 12)와 발견한 문제 20건, 화면 확인 결과, 개발 종료 시점(`6a8b0b2`)의 최종 상태와 **아쉬운 점**을 정리한 문서입니다.
